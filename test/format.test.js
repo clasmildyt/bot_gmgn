@@ -67,12 +67,13 @@ test("escapes HTML", () => {
 
 test("formats a complete alert with repeat marker and pool", () => {
   const text = formatAlert(token(), pool, { repeatCount: 2, interval: "5m" });
-  assert.match(text, /TEST/);
-  assert.match(text, /\[REPEAT #2\]/);
-  assert.match(text, /Visiting: 150/);
-  assert.match(text, /mint-1/);
-  assert.match(text, /Meteora/);
-  assert.match(text, /Score: 72\/100/);
+  assert.match(text, /🚀 <b>TEST<\/b> — Test Token <b>\[REPEAT #2\]<\/b>/);
+  assert.match(text, /📋 <b>CA:<\/b> <code>mint-1<\/code>/);
+  assert.match(text, /🔗 <b>GMGN:<\/b> <a href="https:\/\/gmgn.ai\/sol\/token\/mint-1">buka di GMGN<\/a>/);
+  assert.match(text, /💧 <b>Meteora:<\/b> <a href="https:\/\/app.meteora.ag\/dlmm\/pool-1">buka pool<\/a>/);
+  assert.match(text, /📊 <b>Score:<\/b> 72\/100/);
+  assert.match(text, /👥 <b>Visiting:<\/b> 150   📈 <b>Volume 5m:<\/b> \$60.00K/);
+  assert.match(text, /💰 <b>Mcap:<\/b> \$100.00K   💧 <b>Liq:<\/b> \$50.00K   ⏱️ <b>Age:<\/b> 10m/);
   assert.doesNotMatch(text, /undefined/);
 });
 
@@ -81,9 +82,8 @@ test("escapes token-controlled text in alert", () => {
     token({ symbol: "<b>X</b>", name: "A & B", address: "mint<1>" }),
     null,
   );
-  assert.match(text, /&lt;b&gt;X&lt;\/b&gt;/);
-  assert.match(text, /A &amp; B/);
-  assert.match(text, /mint&lt;1&gt;/);
+  assert.match(text, /<b>&lt;b&gt;X&lt;\/b&gt;<\/b> — A &amp; B/);
+  assert.match(text, /💧 <b>Meteora:<\/b> no eligible SOL\/DLMM pool found/);
 });
 
 test("uses the configured quote in the no-pool message", () => {

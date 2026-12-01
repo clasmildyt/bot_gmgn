@@ -61,8 +61,8 @@ Never commit `.env`. It is already listed in `.gitignore`.
 
 ### 4. Configure filters
 
-Edit `config.yaml` and tune `filters.server`, `filters.client`, `meteora`, and
-`alert`. Rates are decimals (`0.25` = 25%).
+Edit `config.yaml` and tune `filters.server`, `filters.client`, `meteora`,
+`alert`, and `event_log`. Rates are decimals (`0.25` = 25%).
 
 ### 5. Smoke test
 
@@ -78,6 +78,31 @@ This prints alerts to stdout without sending Telegram messages.
 ```bash
 node src/index.js --config ./config.yaml
 ```
+
+## Event log
+
+`event_log.path` (default `data/events.jsonl`) is an append-only JSONL history.
+Unlike `state.json`, entries are never rewritten or pruned, so it can be used
+to reconstruct when a token passed and when it did not:
+
+| `event` | Written when |
+|---|---|
+| `start` / `stop` | The bot starts and shuts down |
+| `pass` | A token starts passing the filters |
+| `drop` | A token stops passing the filters |
+| `alert` | A Telegram alert was sent (or printed, for `--dry-run`) |
+
+Each line also carries `ts`, `address`, and `symbol`; `alert` adds
+`repeatCount`, `score`, `visitingCount`, `volume`, `pool`, and `dryRun`.
+
+```bash
+tail -f data/events.jsonl
+jq -c 'select(.event == "alert")' data/events.jsonl
+jq -c 'select(.address == "<mint>")' data/events.jsonl   # full timeline of one token
+```
+
+Set `event_log.path` to `null` to disable it. The file grows without automatic
+rotation; add a logrotate rule if the bot runs for months.
 
 ## Run as a systemd service
 
@@ -129,7 +154,7 @@ Do **not** commit:
 
 - `.env` (API keys / bot token)
 - `node_modules/`
-- `data/` (`state.json` contains runtime state)
+- `data/` (`state.json` and `events.jsonl` contain runtime state)
 
 If a secret is ever committed, revoke it and generate a new one; deleting the
 file in a later commit is not enough.

@@ -6,6 +6,7 @@ import { evaluateTokens } from "./filters/engine.js";
 import { MeteoraClient } from "./meteora/pools.js";
 import { TelegramClient } from "./telegram/bot.js";
 import { StateStore } from "./state/store.js";
+import { EventLog } from "./state/event-log.js";
 import { formatAlert } from "./report/format.js";
 
 function sleep(ms) {
@@ -56,6 +57,7 @@ export async function runBot({
   dryRun = false,
   debug = false,
   once = false,
+  clients = {},
 }) {
   const apiKey = env.GMGN_API_KEY?.trim();
   if (!apiKey) {
@@ -77,39 +79,59 @@ export async function runBot({
     minIntervalMs: config.gmgn.poll_interval_sec * 1000,
     jitterMs: 250,
   });
-  const gmgn = new GmgnClient({
-    apiKey,
-    timeoutMs: config.gmgn.request_timeout_ms,
-    limiter,
-    logger,
-  });
-  const meteora = new MeteoraClient({
-    quoteMint: config.meteora.quote,
-    timeoutMs: config.meteora.request_timeout_ms,
-    cacheTtlMs: config.meteora.cache_ttl_sec * 1000,
-    logger,
-  });
+  const gmgn =
+    clients.gmgn ??
+    new GmgnClient({
+      apiKey,
+      timeoutMs: config.gmgn.request_timeout_ms,
+      limiter,
+      logger,
+    });
+  const meteora =
+    clients.meteora ??
+    new MeteoraClient({
+      quoteMint: config.meteora.quote,
+      timeoutMs: config.meteora.request_timeout_ms,
+      cacheTtlMs: config.meteora.cache_ttl_sec * 1000,
+      logger,
+    });
   const telegram = dryRun
     ? null
-    : new TelegramClient({
+    : (clients.telegram ??
+      new TelegramClient({
         token: telegramToken,
         chatId: telegramChatId,
         logger,
-      });
+      }));
 
   const statePath = path.resolve(process.cwd(), config.state.path);
   const state = new StateStore({ path: statePath, logger });
   await state.load();
 
+  const eventLogPath = config.event_log.path
+    ? path.resolve(process.cwd(), config.event_log.path)
+    : null;
+  const eventLog = new EventLog({ path: eventLogPath, logger });
+
   logger.info("bot starting", {
     configPath,
     statePath,
+    eventLogPath,
     dryRun,
     once,
     debug,
     chain: config.gmgn.chain,
     interval: config.gmgn.interval,
     pollIntervalSec: config.gmgn.poll_interval_sec,
+    minVisitingCount: config.filters.server.min_visiting_count ?? null,
+    minVolume: config.filters.server.min_volume ?? null,
+  });
+
+  await eventLog.append("start", {
+    configPath,
+    dryRun,
+    chain: config.gmgn.chain,
+    interval: config.gmgn.interval,
     minVisitingCount: config.filters.server.min_visiting_count ?? null,
     minVolume: config.filters.server.min_volume ?? null,
   });
@@ -167,7 +189,20 @@ export async function runBot({
 
         for (const token of passed) {
           const prior = state.get(token.address);
+          const wasPassing = prior?.passing === true;
+          const firstSeenAt = prior?.firstSeenAt ?? null;
           state.markSeen(token, { passing: true });
+
+          if (!wasPassing) {
+            await eventLog.append("pass", {
+              address: token.address,
+              symbol: token.symbol,
+              score: token.score,
+              visitingCount: token.visitingCount,
+              volume: token.volume,
+              firstSeenAt,
+            });
+          }
 
           if (!state.shouldAlert(token, config.alert.repeat_sec)) continue;
           if (alertsSent >= config.alert.max_per_cycle) {
@@ -223,6 +258,16 @@ export async function runBot({
 
           state.markSent(token, { repeatCount });
           alertsSent += 1;
+          await eventLog.append("alert", {
+            address: token.address,
+            symbol: token.symbol,
+            repeatCount,
+            score: token.score,
+            visitingCount: token.visitingCount,
+            volume: token.volume,
+            pool: pool?.address ?? null,
+            dryRun,
+          });
           logger.info("alert sent", {
             symbol: token.symbol,
             address: token.address,
@@ -237,7 +282,21 @@ export async function runBot({
 
         const passingMints = new Set(passed.map((token) => token.address));
         for (const [mint, entry] of Object.entries(state.all())) {
-          if (!passingMints.has(mint)) entry.passing = false;
+          if (!passingMints.has(mint)) {
+            if (entry.passing) {
+              await eventLog.append("drop", {
+                address: mint,
+                symbol: entry.symbol ?? null,
+                lastPassedAt: entry.lastSeenAt ?? null,
+              });
+            }
+            entry.passing = false;
+            // Reset status pengiriman agar token yang lolos kembali
+            // dianggap notifikasi pertama (repeatCount = 0).
+            entry.lastSentAt = null;
+            entry.firstSentAt = null;
+            entry.repeatCount = 0;
+          }
         }
 
         state.prune(config.state.retention_sec);
@@ -271,6 +330,7 @@ export async function runBot({
     } catch (error) {
       logger.error("failed to save state on shutdown", { error });
     }
+    await eventLog.append("stop", { reason: stopping ? "signal" : "exit" });
     process.removeListener("SIGINT", onSigint);
     process.removeListener("SIGTERM", onSigterm);
   }

@@ -40,6 +40,7 @@ TELEGRAM_CHAT_ID=
 | `src/meteora/pools.js` | Meteora DLMM pool lookup, quote-mint matching, cache |
 | `src/report/format.js` | Telegram HTML alert formatting and escaping |
 | `src/state/store.js` | Atomic JSON state, repeat cooldown, retention pruning |
+| `src/state/event-log.js` | Append-only JSONL history of pass/drop/alert events |
 | `src/telegram/bot.js` | Telegram `sendMessage` client |
 | `src/logger.js` | Text/JSON logger |
 
@@ -56,6 +57,8 @@ TELEGRAM_CHAT_ID=
    sends per cycle.
 7. Persist state in `state.path` (default `data/state.json`) after each cycle
    and on shutdown.
+8. Append `start`/`stop`/`pass`/`drop`/`alert` events to `event_log.path`
+   (default `data/events.jsonl`); see below.
 
 `--debug` logs the top rows and near misses. If server filters return zero
 rows, it also probes the rank endpoint without server filters to show whether
@@ -72,17 +75,28 @@ the filters or the market data are responsible.
 - `scoring.enabled`: when true, `scoring.min_score` becomes a hard filter;
   otherwise the score is only displayed and used for ordering.
 - `state.retention_sec`: entries not seen within this window are pruned.
+- `event_log.path`: append-only JSONL history (`data/events.jsonl` by default);
+  `null`/empty disables. `state.json` rewrites and, on a drop, clears the send
+  timestamps, so this file is the only durable record of a token's timeline.
+  It is never rotated automatically.
 
 ## Verification
 
 `npm test` covers config defaults/loading, env precedence, normalization,
 scoring, server/client filters, GMGN query/auth/error handling, rate limiting,
 Meteora pool selection (including non-SOL quotes), Telegram formatting,
-and state persistence/retention.
+state persistence/retention, and the start/pass/alert/drop/stop event log.
 
-Last verified: 2026-11-05 — 43 tests passing.
+Last verified: 2026-12-01 — 49 tests passing.
 
 ## Changelog
+
+### 2026-12-01 — Append-only event log
+- Added `src/state/event-log.js` and `event_log.path` (default
+  `data/events.jsonl`). Records `start`/`stop`/`pass`/`drop`/`alert` as JSONL
+  so a token's pass/drop timeline survives restarts and state rewrites.
+- `runBot` accepts an optional `clients` override for tests; added
+  `test/event-log.test.js` and `test/runtime.test.js` (49 tests total).
 
 ### 2026-11-04 — Initial implementation
 - Built the Node.js ESM screener, YAML/Zod config, GMGN client, normalization,

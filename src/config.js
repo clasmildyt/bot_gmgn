@@ -94,6 +94,12 @@ const stateSchema = z
   })
   .prefault({});
 
+const eventLogSchema = z
+  .object({
+    path: z.string().min(1).nullable().default("data/events.jsonl"),
+  })
+  .prefault({});
+
 const loggingSchema = z
   .object({
     level: z.enum(["debug", "info", "warn", "error"]).default("info"),
@@ -108,6 +114,7 @@ export const ConfigSchema = z.object({
   meteora: meteoraSchema,
   scoring: scoringSchema,
   state: stateSchema,
+  event_log: eventLogSchema,
   logging: loggingSchema,
 });
 

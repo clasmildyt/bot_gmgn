@@ -15,6 +15,7 @@ test("ConfigSchema applies safe defaults", () => {
   assert.equal(config.alert.repeat_sec, 300);
   assert.equal(config.meteora.quote, "SOL");
   assert.equal(config.state.path, "data/state.json");
+  assert.equal(config.event_log.path, "data/events.jsonl");
 });
 
 test("ConfigSchema accepts server filters and client filters", () => {

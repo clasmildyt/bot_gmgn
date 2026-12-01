@@ -100,6 +100,11 @@ state:
   path: data/state.json
   retention_sec: 86400
 
+event_log:
+  # Append-only JSONL history (start/stop, pass, drop, alert). Set to null/empty
+  # to disable. Lines are never rewritten, unlike state.json.
+  path: data/events.jsonl
+
 logging:
   level: info
   json: false

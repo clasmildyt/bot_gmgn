@@ -83,44 +83,32 @@ export function formatAlert(
   const quoteLabel = String(quote || "SOL").trim();
   const lines = [];
 
-  const title = token.name && token.name !== token.symbol
-    ? `<b>${escapeHtml(token.symbol)}</b> — ${escapeHtml(token.name)}`
-    : `<b>${escapeHtml(token.symbol)}</b>`;
-  lines.push(title);
-  if (repeatCount > 0) lines.push(`<b>[REPEAT #${repeatCount}]</b>`);
-  lines.push(`CA: <code>${escapeHtml(token.address)}</code>`);
-  lines.push(`GMGN: <a href="${escapeHtml(gmgnUrl)}">${escapeHtml(gmgnUrl)}</a>`);
+  const symbol = escapeHtml(token.symbol);
+  const name = escapeHtml(token.name || "");
+
+  const title = name && name !== symbol ? `<b>${symbol}</b> — ${name}` : `<b>${symbol}</b>`;
+  const repeatTag = repeatCount > 0 ? ` <b>[REPEAT #${repeatCount}]</b>` : "";
+  lines.push(`🚀 ${title}${repeatTag}`);
+  lines.push("");
+
+  lines.push(`📋 <b>CA:</b> <code>${escapeHtml(token.address)}</code>`);
+  lines.push(`🔗 <b>GMGN:</b> <a href="${escapeHtml(gmgnUrl)}">buka di GMGN</a>`);
+
   if (pool) {
-    lines.push(`Meteora: <a href="${escapeHtml(pool.url)}">${escapeHtml(pool.url)}</a>`);
+    lines.push(`💧 <b>Meteora:</b> <a href="${escapeHtml(pool.url)}">buka pool</a>`);
   } else if (poolError) {
-    lines.push(`Meteora: lookup failed (${escapeHtml(poolError)})`);
+    lines.push(`💧 <b>Meteora:</b> lookup failed (${escapeHtml(poolError)})`);
   } else {
-    lines.push(`Meteora: no eligible ${escapeHtml(quoteLabel)}/DLMM pool found`);
+    lines.push(`💧 <b>Meteora:</b> no eligible ${escapeHtml(quoteLabel)}/DLMM pool found`);
   }
 
-  lines.push(`Score: ${formatInt(token.score)}/100`);
-  if (showVisitingCount) lines.push(`Visiting: ${formatInt(token.visitingCount)}`);
-  lines.push(
-    `Mcap: ${formatUsd(token.marketCap)} | Liquidity: ${formatUsd(token.liquidity)} | Volume ${interval}: ${formatUsd(token.volume)}`,
-  );
-  lines.push(
-    `Swaps: ${formatInt(token.swaps)} (B ${formatInt(token.buys)} / S ${formatInt(token.sells)}) | Holders: ${formatInt(token.holderCount)} | Age: ${formatAge(token.ageSec)}`,
-  );
-  lines.push(
-    `Price: ${formatPrice(token.price)} | 1m: ${formatPercent(token.priceChange1m)} | 5m: ${formatPercent(token.priceChange5m)} | 1h: ${formatPercent(token.priceChange1h)}`,
-  );
-  lines.push(
-    `Security: honeypot ${formatBool(token.isHoneypot)} | wash ${formatBool(token.isWashTrading)} | mint renounced ${formatBool(token.renouncedMint)} | freeze renounced ${formatBool(token.renouncedFreeze)}`,
-  );
-  lines.push(
-    `Top10: ${formatRate(token.top10HolderRate)} | Bundler: ${formatRate(token.bundlerRate)} | Insider: ${formatRate(token.insiderRate)} | Dev: ${formatRate(token.devTeamHoldRate)}`,
-  );
+  lines.push(`📊 <b>Score:</b> ${formatInt(token.score)}/100`);
 
-  if (pool) {
-    lines.push(
-      `Pool: ${escapeHtml(pool.label)} | TVL ${formatUsd(pool.tvl)} | Active ${formatUsd(pool.activeTvl)} | Vol ${formatUsd(pool.volume)} | Fee/TVL ${formatRate(pool.feeActiveTvlRatio)} | Bin ${formatInt(pool.binStep)}`,
-    );
+  if (showVisitingCount) {
+    lines.push(`👥 <b>Visiting:</b> ${formatInt(token.visitingCount)}   📈 <b>Volume ${interval}:</b> ${formatUsd(token.volume)}`);
   }
+
+  lines.push(`💰 <b>Mcap:</b> ${formatUsd(token.marketCap)}   💧 <b>Liq:</b> ${formatUsd(token.liquidity)}   ⏱️ <b>Age:</b> ${formatAge(token.ageSec)}`);
 
   return truncateMessage(lines.join("\n"), maxLength);
 }

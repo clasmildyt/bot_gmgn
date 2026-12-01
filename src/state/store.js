@@ -77,6 +77,7 @@ export class StateStore {
       firstSeenAt: timestamp,
       repeatCount: 0,
       lastSentAt: null,
+      firstSentAt: null,
     };
     entry.lastSeenAt = timestamp;
     entry.passing = passing;
@@ -89,9 +90,15 @@ export class StateStore {
   shouldAlert(token, repeatSec) {
     const entry = this.get(token.address);
     if (!entry?.lastSentAt) return true;
+
+    const firstSentAt = Date.parse(entry.firstSentAt ?? entry.lastSentAt);
     const lastSentAt = Date.parse(entry.lastSentAt);
-    if (!Number.isFinite(lastSentAt)) return true;
-    return this.now() - lastSentAt >= repeatSec * 1000;
+    if (!Number.isFinite(firstSentAt) || !Number.isFinite(lastSentAt)) return true;
+
+    // Notifikasi ke-N harus pada kelipatan repeatSec dari firstSentAt
+    const repeatCount = entry.repeatCount ?? 0;
+    const nextSentAt = firstSentAt + (repeatCount + 1) * repeatSec * 1000;
+    return this.now() >= nextSentAt;
   }
 
   markSent(token, { repeatCount }) {
@@ -101,7 +108,9 @@ export class StateStore {
       lastSeenAt: timestamp,
       repeatCount: 0,
       lastSentAt: null,
+      firstSentAt: null,
     };
+    entry.firstSentAt = entry.firstSentAt ?? timestamp;
     entry.lastSentAt = timestamp;
     entry.lastSeenAt = timestamp;
     entry.passing = true;

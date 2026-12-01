@@ -108,13 +108,13 @@ test("falls back to TVL when fee and active TVL metrics are missing", async () =
       address: "small-pool",
       tvl: 1_000,
       active_tvl: undefined,
-      fee_active_tvl_ratio: undefined,
+      fee: undefined,
     }),
     pool({
       address: "large-pool",
       tvl: 5_000,
       active_tvl: undefined,
-      fee_active_tvl_ratio: undefined,
+      fee: undefined,
     }),
   ]);
 
@@ -162,12 +162,12 @@ test("resolves quote symbols and raw mint addresses", () => {
 test("selects pools for the configured quote symbol", async () => {
   const { client } = clientWith(
     [
-      pool({ address: "sol-pool", fee_active_tvl_ratio: 0.9 }),
+      pool({ address: "sol-pool", fee: 0.9 }),
       pool({
         address: "usdc-pool",
         token_x: { address: USDC_MINT },
         token_y: { address: "mint-1" },
-        fee_active_tvl_ratio: 0.2,
+        fee: 0.2,
       }),
     ],
     { quoteMint: "USDC" },
